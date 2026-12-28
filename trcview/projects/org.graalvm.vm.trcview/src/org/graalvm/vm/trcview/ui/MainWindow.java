@@ -63,8 +63,10 @@ import java.text.ParseException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
@@ -116,6 +118,7 @@ import org.graalvm.vm.trcview.decode.ABI;
 import org.graalvm.vm.trcview.decode.DecoderUtils;
 import org.graalvm.vm.trcview.decode.GenericABI;
 import org.graalvm.vm.trcview.expression.Parser;
+import org.graalvm.vm.trcview.expression.UndefinedTypeException;
 import org.graalvm.vm.trcview.expression.ast.Expression;
 import org.graalvm.vm.trcview.io.ABISerializer;
 import org.graalvm.vm.trcview.io.BlockNode;
@@ -1809,9 +1812,11 @@ public class MainWindow extends JFrame implements TraceListenable {
     private void defineTypes(Map<String, String> types) {
         if (!types.isEmpty()) {
             UserTypeDatabase db = trc.getTypeDatabase();
+            Deque<String> todo = new LinkedList<>();
             // create all structs
             for (Entry<String, String> entry : types.entrySet()) {
                 if (entry.getValue().startsWith("struct")) {
+                    todo.add(entry.getKey());
                     try {
                         db.add(new Struct(entry.getKey()), true);
                     } catch (NameAlreadyUsedException e) {
@@ -1821,17 +1826,31 @@ public class MainWindow extends JFrame implements TraceListenable {
                 }
             }
             // add the struct bodies
-            for (Entry<String, String> entry : types.entrySet()) {
-                if (entry.getValue().startsWith("struct")) {
-                    Parser p = new Parser(entry.getValue(), db);
+            Set<String> done = new HashSet<>();
+            while (!todo.isEmpty()) {
+                String name = todo.removeFirst();
+
+                if (done.contains(name)) {
+                    continue;
+                }
+
+                String value = types.get(name);
+                assert value.startsWith("struct");
+
+                Parser p = new Parser(value, db);
+                try {
                     try {
-                        Struct s = p.parseStruct();
-                        Struct defined = (Struct) db.get(entry.getKey());
+                        Struct s = p.parseStruct(false);
+                        Struct defined = (Struct) db.get(name);
                         defined.set(s);
-                    } catch (ParseException e) {
-                        log.info("Syntax error in data type definition of " + entry.getKey());
-                        setStatus("Syntax error in data type definition of " + entry.getKey());
+                        done.add(s.getName());
+                    } catch (UndefinedTypeException e) {
+                        todo.addFirst(name);
+                        todo.addFirst(e.getTypeName());
                     }
+                } catch (ParseException e) {
+                    log.info("Syntax error in data type definition of " + name);
+                    setStatus("Syntax error in data type definition of " + name);
                 }
             }
             types.clear();

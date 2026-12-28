@@ -128,6 +128,10 @@ public class Parser {
         throw new ParseException(msg, 0);
     }
 
+    private static void error(UserDefinedType type) throws ParseException {
+        throw new UndefinedTypeException("Undefined type: " + type.getName(), 0, type.getName());
+    }
+
     private void scan() throws ParseException {
         t = la;
         la = scanner.next();
@@ -319,6 +323,12 @@ public class Parser {
                 type = new Type(type, false, info);
             }
         }
+
+        // reject undefined structs here if they are not a pointer
+        if (type.getType() == DataType.STRUCT && type.getStruct().getSize() == 0) {
+            error(type.getStruct());
+        }
+
         if (sym == TokenType.LT) {
             scan();
             Expression expr = rexpr();
