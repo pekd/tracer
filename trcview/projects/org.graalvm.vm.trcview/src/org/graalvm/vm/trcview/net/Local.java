@@ -70,6 +70,7 @@ public class Local implements TraceAnalyzer {
     private TypedMemory typedMemory;
     private DynamicTypePropagation typeRecovery;
     private boolean symbolize;
+    private byte stringTerminator;
 
     public Local(Architecture arch, BlockNode root, Map<Integer, BlockNode> threads, Analysis analysis) {
         this.arch = arch;
@@ -108,6 +109,7 @@ public class Local implements TraceAnalyzer {
         }
 
         symbolize = false;
+        stringTerminator = 0;
     }
 
     @Override
@@ -541,5 +543,15 @@ public class Local implements TraceAnalyzer {
     @Override
     public boolean isSymbolize() {
         return symbolize;
+    }
+
+    @Override
+    public byte getStringTerminator() {
+        return stringTerminator;
+    }
+
+    @Override
+    public void setStringTerminator(byte terminator) {
+        this.stringTerminator = terminator;
     }
 }

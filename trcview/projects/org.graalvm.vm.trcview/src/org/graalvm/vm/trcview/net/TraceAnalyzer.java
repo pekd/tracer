@@ -183,4 +183,8 @@ public interface TraceAnalyzer {
     void setSymbolize(boolean symbolize);
 
     boolean isSymbolize();
+
+    byte getStringTerminator();
+
+    void setStringTerminator(byte terminator);
 }

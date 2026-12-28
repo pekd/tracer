@@ -239,7 +239,8 @@ public class TypedMemory {
         long ptr = addr;
         try {
             // search end of string
-            while (trc.getI8(ptr++, step) != 0) {
+            byte terminator = trc.getStringTerminator();
+            while (trc.getI8(ptr++, step) != terminator) {
                 if ((ptr - addr) > MAX_STRING_LENGTH) {
                     break;
                 }

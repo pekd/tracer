@@ -179,6 +179,7 @@ public class MainWindow extends JFrame implements TraceListenable {
     private JMenuItem gotoInsn;
     private JMenuItem gotoNext;
     private JMenuItem exportMemory;
+    private JMenuItem preferences;
     private JCheckBoxMenuItem typeRecovery;
     private JCheckBoxMenuItem codeAnalysis;
     private JCheckBoxMenuItem useSymbols;
@@ -211,6 +212,7 @@ public class MainWindow extends JFrame implements TraceListenable {
         FileDialog saveSess = new FileDialog(this, "Save session...", FileDialog.SAVE);
         ExportMemoryDialog exportMemoryDialog = new ExportMemoryDialog(this);
         ImportMapFileDialog importMapDialog = new ImportMapFileDialog(this);
+        PreferencesDialog preferencesDialog = new PreferencesDialog(this);
 
         setLayout(new BorderLayout());
         add(BorderLayout.CENTER, view = new TraceView(this::setStatus, this::setPosition));
@@ -809,6 +811,16 @@ public class MainWindow extends JFrame implements TraceListenable {
         });
         exportMemory.setEnabled(false);
         toolsMenu.add(exportMemory);
+
+        preferences = new JMenuItem("Preferences");
+        preferences.setMnemonic('p');
+        preferences.addActionListener(e -> {
+            preferencesDialog.setTraceAnalyzer(trc);
+            preferencesDialog.setVisible(true);
+        });
+        preferences.setEnabled(false);
+        toolsMenu.add(preferences);
+        menu.add(toolsMenu);
         menu.add(toolsMenu);
 
         JMenu pluginMenu = new JMenu("Plugins");
@@ -949,6 +961,7 @@ public class MainWindow extends JFrame implements TraceListenable {
         gotoInsn.setEnabled(true);
         gotoNext.setEnabled(true);
         exportMemory.setEnabled(true);
+        preferences.setEnabled(true);
         subviewMenu.setEnabled(true);
         pluginLoader.traceLoaded(trc);
 
@@ -1476,6 +1489,23 @@ public class MainWindow extends JFrame implements TraceListenable {
                             ok = false;
                             continue;
                         }
+                    } else if (everything && address.equals("STRINGTERMINATOR")) {
+                        // selected instruction
+                        if (data.length != 1) {
+                            log.info("Syntax error in line " + lineno + ": invalid string terminator");
+                            setStatus("Syntax error in line " + lineno + ": invalid string terminator");
+                            ok = false;
+                            continue;
+                        }
+                        try {
+                            int st = Integer.parseUnsignedInt(data[0]);
+                            trc.setStringTerminator((byte) st);
+                        } catch (NumberFormatException e) {
+                            log.info("Syntax error in line " + lineno + ": invalid string terminator");
+                            setStatus("Syntax error in line " + lineno + ": invalid string terminator");
+                            ok = false;
+                            continue;
+                        }
                     } else if (everything && address.startsWith("COMMENTINSN:")) {
                         // comment for insn#
                         long step;
@@ -1605,7 +1635,7 @@ public class MainWindow extends JFrame implements TraceListenable {
                             ok = false;
                             continue;
                         }
-                    } else if (everything && address.startsWith("TYPE")) {
+                    } else if (everything && address.startsWith("TYPE:")) {
                         // data type
                         if (data.length != 1) {
                             log.info("Syntax error in line " + lineno + ": invalid type");
@@ -1906,6 +1936,9 @@ public class MainWindow extends JFrame implements TraceListenable {
                 if (trc.getABI() instanceof GenericABI) {
                     GenericABI abi = (GenericABI) trc.getABI();
                     out.printf("ABI=%s\n", ABISerializer.store(abi));
+                }
+                if (trc.getStringTerminator() != 0) {
+                    out.printf("STRINGTERMINATOR=%d\n", Byte.toUnsignedInt(trc.getStringTerminator()));
                 }
             }
             log.info("Session file " + file);

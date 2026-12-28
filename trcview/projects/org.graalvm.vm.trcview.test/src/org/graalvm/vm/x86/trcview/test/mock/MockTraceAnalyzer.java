@@ -101,10 +101,12 @@ public class MockTraceAnalyzer implements TraceAnalyzer {
 
     }
 
+    @Override
     public void addSubroutine(long pc) {
 
     }
 
+    @Override
     public void addLocation(long pc) {
 
     }
@@ -392,5 +394,15 @@ public class MockTraceAnalyzer implements TraceAnalyzer {
     @Override
     public boolean isSymbolize() {
         return false;
+    }
+
+    @Override
+    public byte getStringTerminator() {
+        return 0;
+    }
+
+    @Override
+    public void setStringTerminator(byte terminator) {
+
     }
 }
