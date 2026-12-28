@@ -2,8 +2,13 @@ package org.graalvm.vm.trcview.arch;
 
 import static org.graalvm.vm.trcview.disasm.Type.OTHER;
 
+import java.util.logging.Logger;
+
 import org.graalvm.vm.posix.elf.Symbol;
 import org.graalvm.vm.trcview.analysis.ComputedSymbol;
+import org.graalvm.vm.trcview.analysis.type.DataType;
+import org.graalvm.vm.trcview.analysis.type.Field;
+import org.graalvm.vm.trcview.analysis.type.Struct;
 import org.graalvm.vm.trcview.analysis.type.Type;
 import org.graalvm.vm.trcview.arch.io.InstructionType;
 import org.graalvm.vm.trcview.arch.io.StepFormat;
@@ -12,8 +17,12 @@ import org.graalvm.vm.trcview.disasm.AssemblerInstruction;
 import org.graalvm.vm.trcview.disasm.Operand;
 import org.graalvm.vm.trcview.disasm.Token;
 import org.graalvm.vm.trcview.net.TraceAnalyzer;
+import org.graalvm.vm.util.log.Levels;
+import org.graalvm.vm.util.log.Trace;
 
 public abstract class Disassembler {
+    private static final Logger log = Trace.create(Disassembler.class);
+
     protected final TraceAnalyzer trc;
 
     protected Disassembler() {
@@ -62,6 +71,49 @@ public abstract class Disassembler {
         return null;
     }
 
+    private static String decode(TraceAnalyzer trc, Type type, long off, StepFormat fmt) {
+        long offset = off;
+        String prefix = "";
+
+        if (type.getElements() > 1) {
+            long idx = off / type.getElementSize();
+            offset = off % type.getElementSize();
+            prefix = "[" + idx + "]";
+        }
+
+        if (type.getType() == DataType.STRUCT) {
+            Struct struct = type.getStruct();
+            if (struct == null) {
+                log.log(Levels.ERROR, "Type is " + type.getType() + " but struct is " + struct);
+                // this is an error, fall back to basic field+offset
+                if (offset != 0) {
+                    return prefix + "+" + fmt.formatOffset(offset);
+                } else {
+                    return prefix;
+                }
+            }
+            for (Field field : struct.getFields()) {
+                if (field.getOffset() <= offset && field.end() > offset) {
+                    // found it
+                    return prefix + "." + field.getName() + decode(trc, field.getType(), offset - field.getOffset(), fmt);
+                }
+            }
+            log.log(Levels.ERROR, "Field not found at offset " + offset + " in struct " + struct);
+            // this is an error, fall back to basic field+offset
+            if (offset != 0) {
+                return prefix + "+" + fmt.formatOffset(offset);
+            } else {
+                return prefix;
+            }
+        } else {
+            if (offset != 0) {
+                return prefix + "+" + fmt.formatOffset(offset);
+            } else {
+                return prefix;
+            }
+        }
+    }
+
     public String getName(long addr) {
         if (trc != null) {
             if (!trc.isSymbolize()) {
@@ -85,7 +137,9 @@ public abstract class Disassembler {
                             // is an array
                             long idx = offset / type.getElementSize();
                             long off = offset % type.getElementSize();
-                            if (off != 0) {
+                            if (type.getType() == DataType.STRUCT) {
+                                return name + "[" + idx + "]" + decode(trc, type.getElementType(), off, fmt);
+                            } else if (off != 0) {
                                 return name + "[" + idx + "]" + fmt.formatOffset(off);
                             } else if (idx != 0) {
                                 return name + "[" + idx + "]";
@@ -93,7 +147,9 @@ public abstract class Disassembler {
                                 return name;
                             }
                         } else {
-                            if (offset != 0) {
+                            if (type.getType() == DataType.STRUCT) {
+                                return name + decode(trc, type, offset, fmt);
+                            } else if (offset != 0) {
                                 return v.getName() + fmt.formatOffset(offset);
                             } else {
                                 return v.getName(fmt);
