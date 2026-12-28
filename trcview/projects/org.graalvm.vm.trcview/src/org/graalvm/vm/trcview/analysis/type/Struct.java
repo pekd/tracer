@@ -1,8 +1,12 @@
 package org.graalvm.vm.trcview.analysis.type;
 
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Map.Entry;
 import java.util.NavigableMap;
+import java.util.Set;
 import java.util.TreeMap;
 
 public class Struct extends UserDefinedType {
@@ -52,6 +56,29 @@ public class Struct extends UserDefinedType {
         for (Field field : s.getFields()) {
             add(field.getOffset(), field.getName(), field.getType());
         }
+    }
+
+    private void getReferencedTypes(List<UserDefinedType> types, Set<UserDefinedType> ignored, Set<UserDefinedType> visited) {
+        for (long offset : fields.navigableKeySet()) {
+            Field field = fields.get(offset);
+            Type type = field.getType();
+            if (type.getType() == DataType.STRUCT) {
+                Struct struct = type.getStruct();
+                if (!ignored.contains(struct) || !visited.contains(struct)) {
+                    struct.getReferencedTypes(types, ignored, visited);
+                    types.add(struct);
+                    visited.add(struct);
+                }
+            }
+        }
+    }
+
+    @Override
+    public List<UserDefinedType> getReferencedTypes(Set<UserDefinedType> ignored) {
+        List<UserDefinedType> types = new ArrayList<>();
+        Set<UserDefinedType> visited = new HashSet<>();
+        getReferencedTypes(types, ignored, visited);
+        return types;
     }
 
     @Override
